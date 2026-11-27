@@ -47,11 +47,30 @@ def load_glb(path):
     return prims
 
 
-def render(prims, size, textures):
+ELEMENT_COLORS = {"Fire": (1.0, 0.42, 0.08), "Ice": (0.4, 0.8, 1.0), "Poison": (0.45, 1.0, 0.25), "Arcane": (0.75, 0.35, 1.0)}
+STEEL = {"Fire": (0.22, 0.2, 0.2), "Ice": (0.72, 0.76, 0.82), "Poison": (0.25, 0.28, 0.2), "Arcane": (0.3, 0.3, 0.38)}
+TRIM = {"Fire": (0.85, 0.62, 0.2), "Ice": (0.85, 0.88, 0.95), "Poison": (0.5, 0.38, 0.18), "Arcane": (0.75, 0.75, 0.82)}
+
+
+def flat_color(mat):
+    for e, c in ELEMENT_COLORS.items():
+        if mat.endswith(e):
+            if mat.startswith("MI_Glow"):
+                return c, True
+            if mat.startswith("MI_Steel"):
+                return STEEL[e], False
+            if mat.startswith("MI_Trim"):
+                return TRIM[e], False
+    if mat == "MI_Wrap":
+        return (0.3, 0.16, 0.1), False
+    return (0.5, 0.7, 1.0), True
+
+
+def render(prims, size, textures, yaw_deg=35.0, pitch_deg=20.0):
     allp = np.concatenate([p[1] for p in prims])
     lo, hi = allp.min(0), allp.max(0)
     center = (lo + hi) / 2
-    yaw, pitch = np.radians(35), np.radians(20)
+    yaw, pitch = np.radians(yaw_deg), np.radians(pitch_deg)
     Ry = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]])
     Rx = np.array([[1, 0, 0], [0, np.cos(pitch), -np.sin(pitch)], [0, np.sin(pitch), np.cos(pitch)]])
     R = Rx @ Ry
@@ -94,7 +113,10 @@ def render(prims, size, textures):
                     inside &= texel[..., 3] > 0.4
                 col = texel[..., :3]
             else:
-                col = np.broadcast_to(np.array([0.5, 0.7, 1.0]), gx.shape + (3,))
+                c, emissive = flat_color(mat)
+                col = np.broadcast_to(np.array(c), gx.shape + (3,))
+                if emissive:
+                    s = np.full_like(s, 1.15)
             sub_z = zbuf[y0:y1 + 1, x0:x1 + 1]
             write = inside & (z > sub_z)
             sub_z[write] = z[write]
@@ -108,6 +130,7 @@ def main():
     parser.add_argument("--textures", default=os.path.join(ROOT, "SourceArt", "Textures"))
     parser.add_argument("--out", default=os.path.join(ROOT, "Docs", "Images", "assets_preview.png"))
     parser.add_argument("--tile", type=int, default=220)
+    parser.add_argument("--category", default="*")
     args = parser.parse_args()
     textures = {}
     for mat, name in TEXTURE_FOR.items():
@@ -116,13 +139,13 @@ def main():
             im = Image.open(path)
             im = im.resize((256, 256))
             textures[mat] = np.asarray(im, np.float32) / 255.0
-    files = sorted(glob.glob(os.path.join(args.meshes, "*", "*.glb")))
+    files = sorted(glob.glob(os.path.join(args.meshes, args.category, "*.glb")))
     cols = 7
     rows = (len(files) + cols - 1) // cols
     sheet = Image.new("RGB", (cols * args.tile, rows * (args.tile + 18)), (30, 32, 36))
     draw = ImageDraw.Draw(sheet)
     for i, f in enumerate(files):
-        tile = render(load_glb(f), args.tile, textures)
+        tile = render(load_glb(f), args.tile, textures, *((8.0, 4.0) if 'Weapons' in f else (35.0, 20.0)))
         x, y = (i % cols) * args.tile, (i // cols) * (args.tile + 18)
         sheet.paste(tile, (x, y))
         draw.text((x + 4, y + args.tile + 3), os.path.basename(f)[3:-4], fill=(220, 220, 220))

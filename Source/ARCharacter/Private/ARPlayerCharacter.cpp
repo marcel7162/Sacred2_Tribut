@@ -21,7 +21,7 @@ AARPlayerCharacter::AARPlayerCharacter(const FObjectInitializer& ObjectInitializ
 	: Super(ObjectInitializer)
 {
 	TeamId = FGenericTeamId(ARTeams::Player);
-	WeaponAsset = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/AR/Meshes/Weapons/SM_Sword_OneHand.SM_Sword_OneHand")));
+	WeaponAsset = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/AR/Meshes/WeaponsElemental/SM_Sword_OneHand_Fire.SM_Sword_OneHand_Fire")));
 	GrayboxColor = FLinearColor(0.15f, 0.35f, 0.75f);
 
 	bUseControllerRotationPitch = false;

@@ -1,7 +1,7 @@
-# Region im Editor aufbauen
+# Spielwelt im Editor aufbauen
 
-Diese Anleitung baut die erste Region („Die grünen Lande“ mit Rändern des alten Waldes und des
-Hochgebirges, 4 × 4 km) aus den Dateien des Weltgenerators auf. Die meisten Schritte sind skriptgesteuert.
+Diese Anleitung baut die Spielwelt (16,3 × 16,3 km, fünf Regionen) aus den Dateien des Weltgenerators auf.
+Die meisten Schritte sind skriptgesteuert. Für schnelle Tests gibt es eine kleinere Variante (siehe Schritt 0).
 
 ## 0. Weltdaten erzeugen
 
@@ -10,12 +10,19 @@ pip install numpy Pillow
 ```
 
 ```bash
-python Tools/WorldGen/generate_region.py --size 4033 --seed 7
+python Tools/WorldGen/generate_world.py --size 8129 --meters-per-px 2 --seed 7
+```
+
+Schnelle Testvariante (gleiche Welt, gröbere Höhenauflösung 8 m, ~2 Minuten):
+
+```bash
+python Tools/WorldGen/generate_world.py --size 2017 --meters-per-px 8
 ```
 
 Ausgabe in `Tools/WorldGen/output/` (nicht versioniert, jederzeit reproduzierbar):
-`heightmap.png`, `layers/*.png`, `forest_density.png`, `layout.json`, `preview.png`.
-Anderer Seed = andere, aber gleich aufgebaute Region. `--size 8129` erzeugt 8 × 8 km (≈ 6 GB RAM, einige Minuten).
+`heightmap.png`, `layers/*.png`, `forest_density.png`, `layout.json`, `vegetation.json`, `preview.png`.
+Anderer Seed = andere, aber gleich aufgebaute Welt. Die Vollauflösung braucht ≈ 6–8 GB RAM und einige Minuten.
+Landscape-Scale X/Y ist dann 200 (2 m pro Höhenpunkt); alle Werte stehen in `layout.json → landscape`.
 
 ## 1. Level anlegen
 
@@ -43,7 +50,7 @@ Anderer Seed = andere, aber gleich aufgebaute Region. `--size 8129` erzeugt 8 ×
 | Heightmap File | `Tools/WorldGen/output/heightmap.png` |
 | Material | `M_AR_Landscape` |
 | Layers | für jeden Layer „Weight-Blended“ Layer-Info anlegen und die gleichnamige `layers/<Layer>.png` zuweisen |
-| Section Size / Sections per Component | aus `layout.json → landscape` (4033: 255 / 1) |
+| Section Size / Sections per Component | aus `layout.json → landscape` (8129: 255 / 2) |
 | Location | `layout.json → landscape.location` |
 | Scale | `layout.json → landscape.scale` (X/Y 100, Z z. B. 141.2) |
 
@@ -53,7 +60,10 @@ Nach dem Import entspricht die Höhe exakt den Weltkoordinaten in `layout.json` 
 
 *Tools → Execute Python Script…* → `Tools/Unreal/ar_build_region.py`.
 
-Das Skript (wiederholbar; vorher erzeugte Akteure werden ersetzt) platziert:
+Das Skript (wiederholbar; vorher erzeugte Akteure werden ersetzt) platziert – für die Fünf-Regionen-Welt:
+Regionsvolumen als 1-km-Streifen je Region, einen Siedlungsgenerator pro Siedlung (Stadt 40, Dorf 10–16,
+Weiler 6–7 Gebäude), Gegnergruppen an allen bewachten Orten, Markierungen an den übrigen, Seen, Navigation und
+die Vegetation. Für die ältere Einzelregion:
 - `AR_Sky` – Sonne, Mond, Atmosphäre, Wolken, Nebel, Himmelslicht (Tag-Nacht + Wetter)
 - Regionsvolumen für grüne Lande, alten Wald, Hochgebirge (Wettertabellen nach Klima, Regionsname im HUD)
 - `Settlement_Eichenfurt` und ruft **Generate** auf → Straßen, Markt, ~16 Gebäude, Felder, Bewohner

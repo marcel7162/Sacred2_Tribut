@@ -1,6 +1,8 @@
 """
 Unreal Editor Python (Tools > Execute Python Script):
 populates the currently open World Partition level from Tools/WorldGen/output/layout.json.
+Supports both the five-region world (generate_world.py, format "world-v1") and the single
+first region (generate_region.py).
 
 Prerequisites (see Docs/WorldSetup.md):
   1. A World Partition level is open (e.g. /Game/Maps/L_GreenLands created from "Open World").
@@ -76,7 +78,7 @@ CULL = {"SM_Bush": (5000.0, 9000.0), "SM_Rock": (8000.0, 14000.0), "SM_Boulder":
 def place_vegetation():
     """One AARVegetationCell per 256 m cell from vegetation.json (needs ar_import_assets.py first)."""
     if not os.path.exists(VEGETATION):
-        unreal.log_warning("[AR] vegetation.json missing - run Tools/WorldGen/generate_region.py")
+        unreal.log_warning("[AR] vegetation.json missing - run Tools/WorldGen/generate_world.py")
         return
     meshes = {}
     for folder in MESH_FOLDERS:
@@ -121,9 +123,88 @@ def place_vegetation():
     unreal.log(f"[AR] placed {count} vegetation instances in {len(data['cells'])} cells")
 
 
+CLIMATES = {"Temperate": "TEMPERATE", "Forest": "FOREST", "Alpine": "ALPINE", "Swamp": "SWAMP", "Arctic": "ARCTIC"}
+KIND_PARAMS = {  # settlement kind -> (road count, market radius cm)
+    "town": (5, 1800.0), "village": (4, 1100.0), "hamlet": (3, 700.0),
+}
+
+
+def build_world(layout):
+    """Populates the five-region world written by Tools/WorldGen/generate_world.py."""
+    regions = {r["key"]: r for r in layout["regions"]}
+
+    # Region volumes: horizontal strips of the 1 km region grid.
+    for i, box in enumerate(layout["region_boxes"]):
+        r = regions[box["region"]]
+        volume = spawn(unreal.ARRegionVolume, vec(box["center"]), label=f"Region_{box['region']}_{i:03d}", folder=f"AR/Regions/{box['region']}")
+        volume.set_editor_property("extent", unreal.Vector(*box["extent"]))
+        volume.set_editor_property("inline_name", r["name"])
+        volume.set_editor_property("inline_tag", gameplay_tag(r["tag"]))
+        volume.set_editor_property("inline_climate", getattr(unreal.ARClimate, CLIMATES[r["climate"]]))
+
+    # Settlements: a generator per settlement, sized by kind.
+    with unreal.ScopedSlowTask(len(layout["settlements"]), "Generating settlements") as task:
+        task.make_dialog(True)
+        for s in layout["settlements"]:
+            task.enter_progress_frame(1, s["name"])
+            gen = spawn(unreal.ARSettlementGenerator, vec(s["center"], 300.0), label=f"Settlement_{s['name']}",
+                        folder=f"AR/Settlements/{s['region']}")
+            roads, market = KIND_PARAMS[s["kind"]]
+            params = gen.get_editor_property("params")
+            params.set_editor_property("seed", int(s["seed"]))
+            params.set_editor_property("radius", float(s["radius_cm"]) * 0.85)
+            params.set_editor_property("building_count", int(s["buildings"]))
+            params.set_editor_property("road_count", roads)
+            params.set_editor_property("market_radius", market)
+            gen.set_editor_property("params", params)
+            gen.set_editor_property("settlement_name", s["name"])
+            gen.generate()
+
+    # Player start: just outside the largest settlement, facing it.
+    town = max(layout["settlements"], key=lambda s: s["buildings"])
+    road = next((r["points"] for r in layout["roads"] if town["name"] in (r["from"], r["to"])), None)
+    if road:
+        # Walk the road outwards from the town.
+        pts = road if math.dist(road[0][:2], town["center"][:2]) < math.dist(road[-1][:2], town["center"][:2]) else road[::-1]
+        start = next((p for p in pts if math.dist(p[:2], town["center"][:2]) > town["radius_cm"] * 1.2), pts[-1])
+    else:
+        start = [town["center"][0] + town["radius_cm"] * 1.3, town["center"][1], town["center"][2]]
+    yaw = math.degrees(math.atan2(town["center"][1] - start[1], town["center"][0] - start[0]))
+    spawn(unreal.PlayerStart, vec(start, 150.0), unreal.Rotator(0, yaw, 0), label="AR_PlayerStart", folder="AR")
+
+    # Points of interest: marker + enemy group where the type has guards.
+    for i, poi in enumerate(layout["poi"]):
+        label = f"POI_{poi['region']}_{poi['type']}_{i:02d}"
+        if poi["archetype"]:
+            sp = spawn(unreal.AREnemySpawner, vec(poi["location"], 100.0), label=label, folder=f"AR/POI/{poi['region']}")
+            sp.set_editor_property("use_default_wolf", poi["archetype"] == "wolf")
+            sp.set_editor_property("group_size", int(poi["group"]))
+            sp.set_editor_property("spawn_radius", 600.0)
+        else:
+            spawn(unreal.TargetPoint, vec(poi["location"], 50.0), label=label, folder=f"AR/POI/{poi['region']}")
+
+    place_vegetation()
+
+    # Navigation over the playable world, lake surfaces.
+    half = (layout["size_px"] - 1) * 0.5 * layout["meters_per_px"] * 100.0
+    nav = spawn(unreal.NavMeshBoundsVolume, unreal.Vector(0, 0, 60000.0), label="AR_NavBounds", folder="AR")
+    nav.set_actor_scale3d(unreal.Vector(half / 100.0, half / 100.0, 800.0))
+    plane_mesh = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
+    for lake in layout["lakes"]:
+        surface = spawn(unreal.StaticMeshActor, unreal.Vector(lake["center"][0], lake["center"][1], lake["level_cm"]),
+                        label=f"Lake_{lake['name']}", folder="AR/Environment")
+        surface.static_mesh_component.set_static_mesh(plane_mesh)
+        rx, ry = lake["radii_cm"]
+        surface.set_actor_scale3d(unreal.Vector(rx * 2.6 / 100.0, ry * 2.6 / 100.0, 1.0))
+        surface.static_mesh_component.set_collision_profile_name("NoCollision")
+        surface.tags = list(surface.tags) + ["Water"]
+    unreal.log(f"[AR] world built: {len(layout['settlements'])} settlements, {len(layout['poi'])} POIs, "
+               f"{len(layout['region_boxes'])} region volumes. Next: Build Paths, Build HLODs.")
+
+
 def main():
     if not os.path.exists(LAYOUT):
-        unreal.log_error(f"[AR] {LAYOUT} not found - run Tools/WorldGen/generate_region.py first")
+        unreal.log_error(f"[AR] {LAYOUT} not found - run Tools/WorldGen/generate_world.py first")
         return
     with open(LAYOUT, "r", encoding="utf-8") as f:
         layout = json.load(f)
@@ -136,6 +217,10 @@ def main():
 
     # --- sky ---------------------------------------------------------------------------
     spawn(unreal.ARSkyController, unreal.Vector(0, 0, 0), label="AR_Sky", folder="AR/Environment")
+
+    if layout.get("format") == "world-v1":
+        build_world(layout)
+        return
 
     # --- regions -----------------------------------------------------------------------
     climates = {"Temperate": unreal.ARClimate.TEMPERATE, "Forest": unreal.ARClimate.FOREST,

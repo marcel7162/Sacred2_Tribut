@@ -204,7 +204,9 @@ Schattenkämpfer, Beschwörer (Beschwörungen = Projektil-/Spawn-Schritt-Erweite
 
 | Größe | Wert |
 |---|---|
-| Erste Region | 4033 × 4033 Höhenpunkte à 1 m = **16 km²**, Höhe 12–735 m |
+| Spielwelt (aktuell) | 8129 × 8129 Höhenpunkte à 2 m = **16,3 × 16,3 km (265 km²)**, ~200 km² innerhalb des Randgebirges, fünf Regionen mit weichen Übergängen (~600 m) |
+| Vergleich | Referenzspiel ≈ 57 km² Oberfläche; die Welt ist bewusst größer, damit jede Region Stadt/Dörfer, Wildnis und Dungeons trägt |
+| Erste Region (Legacy) | 4033 × 4033 à 1 m = 16 km² (`generate_region.py`) |
 | Ausbauziel | 5 Regionen, je Region 1–2 Landscapes oder ein gemeinsames 8129² Landscape pro Weltquadrant |
 | Landscape | Section Size 255, 1 Section/Komponente (16 × 16 Komponenten), Z-Skalierung aus `layout.json` |
 | World Partition | Zellgröße 12 800 cm, Laderadius 25 600 cm (Standard „Open World“), HLOD-Layer für Gebäude und Felsen |
@@ -265,12 +267,28 @@ den Flusspunkten in `layout.json`), Brücken als modulare Meshes an den Brücken
 - UI: UMG-Fantasy-Skin (Phase 8) liest dieselben Datenquellen wie das aktuelle Canvas-HUD.
 - Audio: MetaSounds; Regionen liefern Ambience/Musik-Hooks (`UARRegionDefinition`).
 
+## 8.5 Weltgenerator (`generate_world.py`)
+
+Makro-Pipeline mit 8 m/px (Regionsgewichte aus verzerrten Voronoi-Abständen, Höhenprofil je Region, Randgebirge,
+drei Seen, drei Flüsse per A* + Mäander, Tümpel in den dunklen Landen, Erosion, Siedlungsplätze, Straßen als
+minimaler Spannbaum + Querverbindungen, ~40 Orte nach Regel je Region) und Feinpipeline mit 2 m/px (kachelbares
+Meter-Detail, Flussbetten, Straßenplanierung, Layer, Wald, regionsabhängige Vegetation).
+
+| Region | Gelände | Siedlungen | Orte |
+|---|---|---|---|
+| Grüne Lande | 30–90 m, sanfte Hügel, Wiesen, Felder | Stadt + 2 Dörfer + Weiler | Banditenlager, Wolfsbaue, Ruinen, Schreine |
+| Alter Wald | 70–220 m, dicht bewaldete Hügel | Dorf + Weiler | Lager, Wolfsbaue, Tempel, Höhlen |
+| Hochgebirge | 260–1300 m, Grate, Pässe, Schnee | Bergdorf + Weiler | Drachenhöhle, Minen, Burgruine |
+| Dunkle Lande | 10–30 m, Sumpf, Tümpel, tote Bäume | Dorf + Weiler | Krypten, Friedhöfe, Lager, Höhle |
+| Nördliche Lande | 190–800 m, Schneefelder, Kiefern, Frostsee | Dorf + Weiler | Eishöhle, Festungsruine, Wolfsbaue |
+
 ## 11a. Eigene Assets (implementiert)
 
 | Generator | Inhalt |
 |---|---|
 | `Tools/AssetGen/textures.py` | 20 kachelbare PBR-Sets (Farbe/Normal/ORM, 1024²): 8 Landschafts-Layer, Pflaster, Putz, Dielen, Fachwerkholz, Dachziegel, Stroh, Rinde, Metall, Leder, Stoff, Blatt- und Nadelatlas |
-| `Tools/AssetGen/meshes.py` | 33 glTF-Modelle: 6 Felsen inkl. Findling und Felswand, Eichen, Buche, Kiefern, toter Baum, 2 Büsche, 11 Requisiten (Fass, Kiste, Zaun, Holzstapel, Sack, Amboss, Bank, Tisch, Marktstand, Karren, Wegweiser), 8 Waffen |
+| `Tools/AssetGen/weapons.py` | 32 verzierte Element-Waffen (8 Typen × Feuer/Eis/Gift/Magie) mit Element-Formsprache und Leucht-Slots (`M_AR_Emissive`) |
+| `Tools/AssetGen/meshes.py` | 33 glTF-Modelle (+ die Element-Waffen): 6 Felsen inkl. Findling und Felswand, Eichen, Buche, Kiefern, toter Baum, 2 Büsche, 11 Requisiten (Fass, Kiste, Zaun, Holzstapel, Sack, Amboss, Bank, Tisch, Marktstand, Karren, Wegweiser), 8 Waffen |
 | `Tools/AssetGen/preview.py` | liest alle .glb zurück (Formatprüfung) und rendert `Docs/Images/assets_preview.png` |
 | `Tools/WorldGen` → `vegetation.json` | Baumarten nach Region/Höhe, Waldränder mit Büschen, Einzelbäume in den Ebenen, Felsen nach Neigung/Fels-Layer |
 

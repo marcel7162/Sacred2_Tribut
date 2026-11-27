@@ -4,10 +4,13 @@ Open-World-Fantasy-Action-RPG auf Basis von **Unreal Engine 5** (C++ + Blueprint
 Spielgefühl klassischer Action-RPGs mit Kampfserien, freier Erkundung und lebendigen Siedlungen.
 Alle Inhalte (Namen, Texte, Welt, Code) sind eigenständig; es werden keine fremden Spielinhalte übernommen.
 
-![Erste Region – generiert mit Tools/WorldGen](Docs/Images/region_preview.png)
+![Spielwelt – generiert mit Tools/WorldGen/generate_world.py](Docs/Images/world_preview.png)
 
-*Erste Region (4 × 4 km): Hochgebirge im Norden, alter Wald im Westen, grüne Lande mit dem Dorf
-Eichenfurt (gelb), mäandrierender Fluss, See im Süden, Straßen per Geländekosten-Pfadsuche.*
+*Zusammenhängende Spielwelt 16,3 × 16,3 km (265 km²) mit allen fünf Regionen: nördliche Lande (NW, Schnee,
+Frostsee), Hochgebirge (N), alter Wald (W), grüne Lande (Mitte/Süd, größte Stadt, Spiegelsee) und dunkle Lande
+(O, Sümpfe, Tümpel, tote Wälder). 12 Siedlungen (Stadt, Dörfer, Weiler), Straßennetz, drei Flüsse, drei Seen,
+~40 besondere Orte (Banditenlager, Wolfsbaue, Ruinen, Krypten, Minen, Drachenhöhle, Eishöhle …), umschlossen
+von einem natürlichen Randgebirge. Die ältere Einzelregion (4 × 4 km) erzeugt weiterhin `generate_region.py`.*
 
 ## Stand (Phase 1 + Grundlagen der Phasen 2–4, 6, 8)
 
@@ -42,7 +45,7 @@ git lfs install
 ```
 
 ```bash
-python Tools/WorldGen/generate_region.py --size 4033 --seed 7
+python Tools/WorldGen/generate_world.py --size 8129 --meters-per-px 2 --seed 7
 ```
 
 1. `AncientRealms.uproject` → Rechtsklick → *Generate Visual Studio project files*.
@@ -65,6 +68,13 @@ python Tools/WorldGen/generate_region.py --size 4033 --seed 7
 | Interagieren (Türen, Bewohner) | E | Y |
 
 ## Eigene Assets
+
+![Element-Waffen](Docs/Images/weapons_elemental.png)
+
+*32 verzierte Element-Waffen (Einhand-/Zweihandschwert, Dolch, Axt, Streitkolben, Stab, Bogen, Schild) in den
+Ausprägungen Feuer (geflammte Klingen, Glutkern, Gold), Eis (Kristallsplitter, leuchtende Schneiden, Silber),
+Gift (Widerhaken, Giftzähne, grünes Leuchten) und Magie (Halbmond-Parierstangen, Ringe, violettes Leuchten).
+Leuchtteile nutzen das pulsierende Material `M_AR_Emissive`.*
 
 ![Generierte Modelle](Docs/Images/assets_preview.png)
 

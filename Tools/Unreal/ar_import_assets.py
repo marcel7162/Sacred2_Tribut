@@ -216,6 +216,62 @@ def build_world_aligned_material():
     return mat
 
 
+def build_emissive_material():
+    """Glowing cores, gems and runes: GlowColor * EmissiveStrength with a slow pulse."""
+    mat = new_material("M_AR_Emissive")
+    color = expr(mat, unreal.MaterialExpressionVectorParameter, -800, -100, parameter_name="GlowColor",
+                 default_value=unreal.LinearColor(1.0, 0.4, 0.1, 1))
+    strength = expr(mat, unreal.MaterialExpressionScalarParameter, -800, 50, parameter_name="EmissiveStrength", default_value=18.0)
+    time = expr(mat, unreal.MaterialExpressionTime, -1000, 200)
+    speed = expr(mat, unreal.MaterialExpressionScalarParameter, -1000, 300, parameter_name="PulseSpeed", default_value=1.5)
+    t = expr(mat, unreal.MaterialExpressionMultiply, -850, 220)
+    mel.connect_material_expressions(time, "", t, "A")
+    mel.connect_material_expressions(speed, "", t, "B")
+    sine = expr(mat, unreal.MaterialExpressionSine, -700, 220)
+    mel.connect_material_expressions(t, "", sine, "")
+    pulse = expr(mat, unreal.MaterialExpressionLinearInterpolate, -550, 220,
+                 const_a=0.75, const_b=1.0)
+    mel.connect_material_expressions(sine, "", pulse, "Alpha")
+    glow = expr(mat, unreal.MaterialExpressionMultiply, -500, 0)
+    mel.connect_material_expressions(color, "RGB", glow, "A")
+    mel.connect_material_expressions(strength, "", glow, "B")
+    pulsed = expr(mat, unreal.MaterialExpressionMultiply, -350, 80)
+    mel.connect_material_expressions(glow, "", pulsed, "A")
+    mel.connect_material_expressions(pulse, "", pulsed, "B")
+    base = expr(mat, unreal.MaterialExpressionMultiply, -350, -150)
+    mel.connect_material_expressions(color, "RGB", base, "A")
+    half = expr(mat, unreal.MaterialExpressionConstant, -500, -250, r=0.35)
+    mel.connect_material_expressions(half, "", base, "B")
+    rough = expr(mat, unreal.MaterialExpressionConstant, -350, 300, r=0.25)
+    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(pulsed, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(mat)
+    assets.save_loaded_asset(mat)
+    return mat
+
+
+ELEMENTS = {
+    # element: (glow color, steel tint, trim tint)
+    "Fire": ((1.0, 0.35, 0.05), (0.35, 0.3, 0.3), (1.25, 0.95, 0.35)),
+    "Ice": ((0.3, 0.75, 1.0), (1.15, 1.2, 1.3), (1.3, 1.35, 1.45)),
+    "Poison": ((0.35, 1.0, 0.15), (0.4, 0.45, 0.3), (0.85, 0.65, 0.3)),
+    "Arcane": ((0.65, 0.25, 1.0), (0.45, 0.45, 0.6), (1.2, 1.2, 1.35)),
+}
+
+
+def make_emissive_instance(name, parent, color, strength=18.0):
+    path = f"{MAT_DIR}/{name}"
+    if assets.does_asset_exist(path):
+        assets.delete_asset(path)
+    mi = tools.create_asset(name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, parent)
+    mel.set_material_instance_vector_parameter_value(mi, "GlowColor", unreal.LinearColor(color[0], color[1], color[2], 1))
+    mel.set_material_instance_scalar_parameter_value(mi, "EmissiveStrength", strength)
+    assets.save_loaded_asset(mi)
+    return mi
+
+
 def make_instance(name, parent, set_name, tint=(1, 1, 1), scalars=None, world_aligned=False):
     path = f"{MAT_DIR}/{name}"
     if assets.does_asset_exist(path):
@@ -253,7 +309,7 @@ def import_meshes(slot_materials):
             leaf_sections = []
             for i, sm in enumerate(static_materials):
                 slot = str(sm.get_editor_property("material_slot_name"))
-                key = next((k for k in slot_materials if slot.startswith(k)), None)
+                key = slot if slot in slot_materials else next((k for k in sorted(slot_materials, key=len, reverse=True) if slot.startswith(k)), None)
                 if key:
                     mesh.set_material(i, slot_materials[key])
                 if key in ("MI_Leaves", "MI_Needles"):
@@ -287,6 +343,7 @@ def main():
     surface = build_uv_material("M_AR_Surface", foliage=False)
     foliage = build_uv_material("M_AR_Foliage", foliage=True)
     world = build_world_aligned_material()
+    emissive = build_emissive_material()
 
     slots = {
         "MI_Bark": make_instance("MI_Bark", surface, "Bark", scalars={"UVScale": 1.0}),
@@ -299,7 +356,13 @@ def main():
         "MI_Leather": make_instance("MI_Leather", surface, "Leather", scalars={"UVScale": 4.0}),
         "MI_Cloth": make_instance("MI_Cloth", surface, "Cloth", scalars={"UVScale": 2.0}),
         "MI_Crystal": make_instance("MI_Crystal", surface, "Metal", tint=(0.3, 0.6, 1.4), scalars={"UVScale": 2.0}),
+        "MI_Wrap": make_instance("MI_Wrap", surface, "Leather", tint=(0.8, 0.55, 0.45), scalars={"UVScale": 6.0}),
     }
+    # Elemental weapon materials: dark/silver steel, gold/silver trim, glowing cores.
+    for element, (glow, steel_tint, trim_tint) in ELEMENTS.items():
+        slots[f"MI_Steel_{element}"] = make_instance(f"MI_Steel_{element}", surface, "Metal", tint=steel_tint, scalars={"UVScale": 3.0})
+        slots[f"MI_Trim_{element}"] = make_instance(f"MI_Trim_{element}", surface, "Metal", tint=trim_tint, scalars={"UVScale": 4.0})
+        slots[f"MI_Glow_{element}"] = make_emissive_instance(f"MI_Glow_{element}", emissive, glow)
     # World-aligned instances used by buildings, roads and the market (names referenced from C++).
     make_instance("MI_Plaster", world, "Plaster", scalars={"TileSize": 300.0})
     make_instance("MI_Timber_World", world, "Timber", scalars={"TileSize": 200.0})

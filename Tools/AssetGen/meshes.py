@@ -5,7 +5,7 @@ Ancient Realms - procedural mesh generator (original content).
 Writes binary glTF files (meters, +Y up) to SourceArt/Meshes/<Category>/SM_<Name>.glb.
 Material slot names (MI_Bark, MI_Leaves, MI_Rock, ...) are matched by Tools/Unreal/ar_import_assets.py.
 
-Categories: Rocks, Trees, Foliage, Props, Weapons.
+Categories: Rocks, Trees, Foliage, Props, Weapons (common tier), WeaponsElemental (ornate fire/ice/poison/arcane).
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ import os
 import numpy as np
 
 from meshkit import Mesh, fbm3, icosphere, normalize, rotation_matrix
+from weapons import build_elemental
 
 FOLIAGE = {"MI_Leaves", "MI_Needles"}
 ATLAS = [(0.0, 0.0, 0.5, 0.5), (0.5, 0.0, 1.0, 0.5), (0.0, 0.5, 0.5, 1.0), (0.5, 0.5, 1.0, 1.0)]
@@ -411,7 +412,7 @@ def dagger(name="SM_Dagger"):
 # ---------------------------------------------------------------------------------------------
 
 def build_all():
-    out = {"Rocks": [], "Trees": [], "Foliage": [], "Props": [], "Weapons": []}
+    out = {"Rocks": [], "Trees": [], "Foliage": [], "Props": [], "Weapons": [], "WeaponsElemental": []}
     for i, (size, squash, rough) in enumerate([(1.2, (1.0, 0.7, 0.85), 0.35), (2.0, (1.2, 0.6, 1.0), 0.3),
                                                (3.0, (1.0, 0.8, 0.9), 0.4), (1.5, (1.1, 0.5, 0.9), 0.25)]):
         out["Rocks"].append(rock(f"SM_Rock_{i + 1:02d}", 100 + i, size, squash, rough))
@@ -423,6 +424,7 @@ def build_all():
     out["Foliage"] += [bush("SM_Bush_01", 7, 1.6), bush("SM_Bush_02", 8, 2.2)]
     out["Props"] += [barrel(), crate(), fence(), log_pile(), sack(), anvil(), bench(), table(), market_stall(), cart(), signpost()]
     out["Weapons"] += [sword(), sword("SM_Sword_TwoHand", 1.15, 0.32, 0.36), axe(), hammer(), dagger(), staff(), bow(), round_shield()]
+    out["WeaponsElemental"] += build_elemental()
     return out
 
 
