@@ -1,0 +1,89 @@
+# Region im Editor aufbauen
+
+Diese Anleitung baut die erste Region („Die grünen Lande“ mit Rändern des alten Waldes und des
+Hochgebirges, 4 × 4 km) aus den Dateien des Weltgenerators auf. Die meisten Schritte sind skriptgesteuert.
+
+## 0. Weltdaten erzeugen
+
+```bash
+pip install numpy Pillow
+```
+
+```bash
+python Tools/WorldGen/generate_region.py --size 4033 --seed 7
+```
+
+Ausgabe in `Tools/WorldGen/output/` (nicht versioniert, jederzeit reproduzierbar):
+`heightmap.png`, `layers/*.png`, `forest_density.png`, `layout.json`, `preview.png`.
+Anderer Seed = andere, aber gleich aufgebaute Region. `--size 8129` erzeugt 8 × 8 km (≈ 6 GB RAM, einige Minuten).
+
+## 1. Level anlegen
+
+1. *File → New Level → Open World* (World Partition aktiv). Speichern als `/Game/Maps/L_GreenLands`.
+2. Das Standard-Landscape und die Standard-Beleuchtung des Templates **löschen** (Himmel liefert `AR_Sky`).
+3. *Project Settings → Maps & Modes*: Editor Startup Map und Game Default Map = `L_GreenLands`.
+
+## 2. Landscape-Material
+
+*Tools → Execute Python Script…* → `Tools/Unreal/ar_create_landscape_material.py`.
+Erzeugt `/Game/World/Materials/M_AR_Landscape` mit den Layern
+Grass, Meadow, ForestFloor, Rock, Snow, Sand, Mud, Road (Farb- und Rauheitsparameter je Layer; Texturen
+können später in denselben Slots ergänzt werden).
+
+## 3. Landscape importieren
+
+*Landscape Mode → Manage → New → Import from File*:
+
+| Feld | Wert |
+|---|---|
+| Heightmap File | `Tools/WorldGen/output/heightmap.png` |
+| Material | `M_AR_Landscape` |
+| Layers | für jeden Layer „Weight-Blended“ Layer-Info anlegen und die gleichnamige `layers/<Layer>.png` zuweisen |
+| Section Size / Sections per Component | aus `layout.json → landscape` (4033: 255 / 1) |
+| Location | `layout.json → landscape.location` |
+| Scale | `layout.json → landscape.scale` (X/Y 100, Z z. B. 141.2) |
+
+Nach dem Import entspricht die Höhe exakt den Weltkoordinaten in `layout.json` (Z in cm).
+
+## 4. Region automatisch bestücken
+
+*Tools → Execute Python Script…* → `Tools/Unreal/ar_build_region.py`.
+
+Das Skript (wiederholbar; vorher erzeugte Akteure werden ersetzt) platziert:
+- `AR_Sky` – Sonne, Mond, Atmosphäre, Wolken, Nebel, Himmelslicht (Tag-Nacht + Wetter)
+- Regionsvolumen für grüne Lande, alten Wald, Hochgebirge (Wettertabellen nach Klima, Regionsname im HUD)
+- `Settlement_Eichenfurt` und ruft **Generate** auf → Straßen, Markt, ~16 Gebäude, Felder, Bewohner
+- PlayerStart an der Oststraße vor dem Dorf
+- Gegner-Spawner: Banditenlager, Wolfsbau, Ruine, Wölfe an der Waldstraße
+- NavMeshBoundsVolume über die Karte, Seeoberfläche auf Seehöhe
+
+Danach: *Build → Build Paths* (Navigation) und *Build → Build HLODs*. Play.
+
+Feinschliff: Den Generator auswählen, `Params` (Seed, Gebäudezahl, Radius, Straßenanzahl) ändern und im Details-
+Panel **Generate** klicken. **Clear** entfernt alles Generierte.
+
+## 5. Vegetation (PCG)
+
+1. PCG-Graph `PCG_Forest` anlegen: *Get Landscape Data* → *Surface Sampler* (Punktabstand 400 cm) →
+   *Texture Sampler* mit `forest_density.png` (Import als Textur, sRGB aus, Tiling = Landscape-Bounds) oder
+   *Attribute Filter* auf den Layer `ForestFloor` → *Density Filter* → *Self Pruning* (Radius nach Baumgröße) →
+   *Static Mesh Spawner* mit 3–5 Baumvarianten (Gewichte, Zufallsrotation, Skalierung 0,8–1,3).
+2. Zweite Stufe: Unterholz, Farne, Pilze, Totholz mit kleinerem Abstand um die Baumpunkte.
+3. `PCG_Meadow`: Blumen/hohes Gras auf `Meadow`, Felsbrocken am Rand von `Rock`, Schilf an `Sand`/`Mud`.
+4. PCG-Volume über die Region, *Is Partitioned* aktivieren, Generieren.
+
+## 6. Schnelltest ohne Landscape (Kampf, KI, Dorf in 5 Minuten)
+
+1. *File → New Level → Basic*, Boden auf 500 × 500 skalieren (= 500 m), alte Sonne/Himmel löschen.
+2. Akteure aus dem Place-Actors-Panel (Suche „AR“) ziehen:
+   - `ARSkyController`
+   - `ARSettlementGenerator`: `Generate On Begin Play` aktivieren (oder im Editor **Generate** klicken)
+   - 2 × `AREnemySpawner` (einer mit `Use Default Wolf`), 40–60 m vom Dorf entfernt
+   - `NavMeshBoundsVolume`, groß genug für Dorf und Spawner, dann *Build Paths*
+3. Play: Bewegung, Kamera, Combo (LMB), Serien (1–3), Blocken (RMB), Ausweichen (Alt), Türen und Bewohner (E),
+   Tag-Nacht-Wechsel (ein Spieltag = 48 Minuten).
+
+## Koordinaten
+
+- Norden = −Y (oben im Vorschaubild), Osten = +X.
+- Alle Positionen in `layout.json` sind Unreal-Weltkoordinaten in cm, Z bereits auf Geländehöhe.

@@ -1,0 +1,29 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.6",
+	"Category": "",
+	"Description": "Ancient Realms - Open-World Fantasy Action RPG",
+	"Modules": [
+		{ "Name": "AncientRealms", "Type": "Runtime", "LoadingPhase": "Default", "AdditionalDependencies": [ "Engine", "GameplayAbilities" ] },
+		{ "Name": "ARCore", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "ARAbilities", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "ARCombat", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "ARInteraction", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "ARCharacter", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "ARAI", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "ARWorld", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "ARNPC", "Type": "Runtime", "LoadingPhase": "Default" },
+		{ "Name": "ARSettlement", "Type": "Runtime", "LoadingPhase": "Default" }
+	],
+	"Plugins": [
+		{ "Name": "GameplayAbilities", "Enabled": true },
+		{ "Name": "EnhancedInput", "Enabled": true },
+		{ "Name": "MotionWarping", "Enabled": true },
+		{ "Name": "PCG", "Enabled": true },
+		{ "Name": "Niagara", "Enabled": true },
+		{ "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true, "TargetAllowList": [ "Editor" ] },
+		{ "Name": "ModelingToolsEditorMode", "Enabled": true, "TargetAllowList": [ "Editor" ] }
+	],
+	"TargetPlatforms": [ "Windows" ]
+}
