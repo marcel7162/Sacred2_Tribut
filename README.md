@@ -69,7 +69,7 @@ python Tools/WorldGen/generate_region.py --size 4033 --seed 7
 ![Generierte Modelle](Docs/Images/assets_preview.png)
 
 Alle Texturen und Modelle sind **originale, prozedural erzeugte Inhalte** (`Tools/AssetGen`, nur numpy/Pillow) –
-es werden keine Dateien aus anderen Spielen verwendet. Sie liegen fertig in `SourceArt/` (Git LFS) und lassen sich
+es werden keine Dateien aus anderen Spielen verwendet. Sie liegen fertig in `SourceArt/` und lassen sich
 jederzeit neu erzeugen:
 
 ```bash
@@ -107,7 +107,7 @@ Source/
   ARNPC/                Tagesabläufe, Ankerpunkte, Bewohner, Simulations-LOD
   ARSettlement/         prozedurale Gebäude, Dorfplaner und -generator
   AncientRealms/        GameMode, PlayerController, HUD (primäres Spielmodul)
-SourceArt/              generierte Texturen (PNG) und Modelle (glTF), Git LFS
+SourceArt/              generierte Texturen (PNG) und Modelle (glTF)
 Tools/
   WorldGen/             Python-Regionengenerator (Heightmap, Layer, Layout, Vegetation)
   AssetGen/             Python-Asset-Generator (Texturen, Modelle, Vorschau)
