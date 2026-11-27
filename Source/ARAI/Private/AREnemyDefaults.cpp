@@ -10,6 +10,7 @@
 #include "ARTeams.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Engine/StaticMesh.h"
 
 #define LOCTEXT_NAMESPACE "AREnemyDefaults"
 
@@ -73,6 +74,7 @@ void UAREnemyDefaults::Initialize(FSubsystemCollectionBase& Collection)
 		Bandit->DodgeChance = 0.2f;
 		Bandit->RunSpeed = 430.f;
 		Bandit->GrayboxColor = FLinearColor(0.55f, 0.35f, 0.15f);
+		Bandit->Weapon = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/AR/Meshes/Weapons/SM_Axe.SM_Axe")));
 		AddAttribute(Bandit->AbilitySet, UARVitalAttributeSet::GetMaxHealthAttribute(), 110.f);
 		AddAttribute(Bandit->AbilitySet, UARVitalAttributeSet::GetHealthAttribute(), 110.f);
 		AddAttribute(Bandit->AbilitySet, UARVitalAttributeSet::GetHealthRegenAttribute(), 0.5f);

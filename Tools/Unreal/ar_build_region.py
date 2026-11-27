@@ -12,6 +12,7 @@ What it creates (idempotent: previously generated actors with the AR_Generated t
   - AARSettlementGenerator at the village site, then runs Generate()
   - PlayerStart on the eastern road just outside the village
   - AAREnemySpawner at the bandit camp, wolf den, ruins and along the forest road
+  - AARVegetationCell per 256 m cell from vegetation.json (trees, bushes, rocks, cliffs)
   - NavMeshBoundsVolume covering the playable area
   - a lake surface (tagged "Water") at the lake level
 """
@@ -64,6 +65,60 @@ def remove_previous():
 
 def has_landscape():
     return any(isinstance(a, unreal.LandscapeProxy) for a in actors.get_all_level_actors())
+
+
+VEGETATION = os.path.join(PROJECT_DIR, "Tools", "WorldGen", "output", "vegetation.json")
+MESH_FOLDERS = ("Trees", "Foliage", "Rocks")
+# Fade distances (cm) per mesh family; trees stay visible far out (HLOD takes over beyond).
+CULL = {"SM_Bush": (5000.0, 9000.0), "SM_Rock": (8000.0, 14000.0), "SM_Boulder": (0.0, 0.0), "SM_Cliff": (0.0, 0.0)}
+
+
+def place_vegetation():
+    """One AARVegetationCell per 256 m cell from vegetation.json (needs ar_import_assets.py first)."""
+    if not os.path.exists(VEGETATION):
+        unreal.log_warning("[AR] vegetation.json missing - run Tools/WorldGen/generate_region.py")
+        return
+    meshes = {}
+    for folder in MESH_FOLDERS:
+        for asset_path in unreal.EditorAssetLibrary.list_assets(f"/Game/AR/Meshes/{folder}", recursive=False):
+            asset = unreal.EditorAssetLibrary.load_asset(asset_path)
+            if isinstance(asset, unreal.StaticMesh):
+                meshes[asset.get_name()] = asset
+    if not meshes:
+        unreal.log_warning("[AR] no vegetation meshes in /Game/AR/Meshes - run ar_import_assets.py first")
+        return
+    with open(VEGETATION, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    count = 0
+    with unreal.ScopedSlowTask(len(data["cells"]), "Placing vegetation cells") as task:
+        task.make_dialog(True)
+        for cell in data["cells"]:
+            if task.should_cancel():
+                break
+            task.enter_progress_frame(1)
+            layers = []
+            for mesh_name, instances in cell["layers"].items():
+                mesh = meshes.get(mesh_name)
+                if mesh is None:
+                    continue
+                layer = unreal.ARScatterLayer()
+                layer.set_editor_property("mesh", mesh)
+                layer.set_editor_property("instances", [
+                    unreal.Transform(unreal.Vector(x, y, z), unreal.Rotator(0.0, yaw, 0.0), unreal.Vector(sc, sc, sc))
+                    for x, y, z, yaw, sc in instances])
+                cull = next((v for k, v in CULL.items() if mesh_name.startswith(k)), (0.0, 0.0))
+                layer.set_editor_property("cull_distance", unreal.Vector2D(cull[0], cull[1]))
+                layer.set_editor_property("collision", not mesh_name.startswith("SM_Bush"))
+                layers.append(layer)
+                count += len(instances)
+            if not layers:
+                continue
+            ix, iy = cell["index"]
+            actor = spawn(unreal.ARVegetationCell, unreal.Vector(cell["center"][0], cell["center"][1], 0.0),
+                          label=f"Vegetation_{ix:02d}_{iy:02d}", folder="AR/Vegetation")
+            actor.set_editor_property("layers", layers)
+            actor.rebuild()
+    unreal.log(f"[AR] placed {count} vegetation instances in {len(data['cells'])} cells")
 
 
 def main():
@@ -128,6 +183,9 @@ def main():
     forest_road = layout["roads"].get("Westwald")
     if forest_road:
         spawner("ForestRoadWolves", forest_road[len(forest_road) // 2], True, 3, 700.0)
+
+    # --- vegetation and rocks ----------------------------------------------------------
+    place_vegetation()
 
     # --- navigation --------------------------------------------------------------------
     half = (layout["size_px"] - 1) * 0.5 * layout["meters_per_px"] * 100.0

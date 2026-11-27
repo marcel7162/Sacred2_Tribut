@@ -58,3 +58,10 @@ bereits korrekt. → Phase 3b ersetzt nur Meshes/Materialien.
 Große NPC-Mengen dürfen keine volle KI kosten. → Drei Stufen (voll/reduziert/ruhend) nach Distanz, gesteuert von
 einem Weltsubsystem mit 2-Hz-Takt; Tagesplanzustand läuft in allen Stufen weiter. → Bewohner stehen beim
 Annähern an plausiblen Orten; Kosten skalieren mit nahen statt allen NPCs.
+
+### ADR-011 – Eigene, prozedural erzeugte Assets statt extrahierter Spieldateien
+Es werden Assets benötigt; das Extrahieren aus dem Originalspiel wäre eine Urheberrechtsverletzung und ist
+im Masterplan ausgeschlossen. → Python-Generatoren erzeugen Texturen (FFT-Rauschen, Voronoi) und Modelle
+(glTF) reproduzierbar per Seed; Unreal importiert sie per Skript. Ergebnisse liegen unter `SourceArt/` (Git LFS).
+→ Rechtlich sauber, sofort nutzbar, beliebig variierbar; künstlerische Spitzenqualität erfordert später
+handgefertigte oder lizenzierte Assets (Fab/Megascans), die dieselben Materialslots verwenden.

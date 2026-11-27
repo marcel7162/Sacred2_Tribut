@@ -24,6 +24,8 @@ Eichenfurt (gelb), mäandrierender Fluss, See im Süden, Straßen per Geländeko
 | Prozedurale, begehbare Gebäude + organischer Dorfgenerator | implementiert (Blockout-Optik) |
 | Region-Generator (Heightmap, Fluss, See, Straßen, Layer, Wald-Dichte) | implementiert, hier getestet |
 | Editor-Skripte: Landscape-Material, Region aufbauen | implementiert, im Editor zu testen |
+| Eigene Assets: 20 PBR-Texturensets, 33 Modelle (Bäume, Büsche, Felsen, Requisiten, Waffen), Vegetationsverteilung | implementiert (prozedural generiert, im Repo unter `SourceArt/`) |
+| Import-Pipeline: Materialien (UV, Blattwerk, triplanar), Landschaftsmaterial mit Texturen, Vegetationszellen | implementiert, im Editor zu testen |
 | Inventar, Loot, Level/XP, Klassen, Quests, Dialoge, Speichern, UMG-UI | geplant (Phasen 5–8) |
 
 **Wichtig:** Dieses Repository wurde in einer Linux-Umgebung ohne Unreal Engine erstellt. Der C++-Code ist
@@ -62,6 +64,27 @@ python Tools/WorldGen/generate_region.py --size 4033 --seed 7
 | Kampfserien 1–4 | 1–4 | RB, RT, LB, Steuerkreuz rechts |
 | Interagieren (Türen, Bewohner) | E | Y |
 
+## Eigene Assets
+
+![Generierte Modelle](Docs/Images/assets_preview.png)
+
+Alle Texturen und Modelle sind **originale, prozedural erzeugte Inhalte** (`Tools/AssetGen`, nur numpy/Pillow) –
+es werden keine Dateien aus anderen Spielen verwendet. Sie liegen fertig in `SourceArt/` (Git LFS) und lassen sich
+jederzeit neu erzeugen:
+
+```bash
+python Tools/AssetGen/textures.py
+```
+
+```bash
+python Tools/AssetGen/meshes.py
+```
+
+Import in Unreal: `Tools/Unreal/ar_import_assets.py` (siehe [WorldSetup.md](Docs/WorldSetup.md), Schritt 2).
+Gebäude, Straßen, Marktplatz und die Waffen der Figuren verwenden die importierten Materialien/Modelle automatisch;
+ohne Import bleibt die Graybox-Optik aktiv. Figuren selbst (Skelett + Animationen) sind noch Platzhalter – dafür ist
+das kostenlose Unreal-Mannequin mit dem „Game Animation Sample“ von Epic vorgesehen.
+
 ## Dokumentation
 
 - [Docs/TechnicalPlan.md](Docs/TechnicalPlan.md) – technischer Projektplan: Umgebungsanalyse, Architektur, Systeme, Welt, Performance, Roadmap
@@ -84,9 +107,11 @@ Source/
   ARNPC/                Tagesabläufe, Ankerpunkte, Bewohner, Simulations-LOD
   ARSettlement/         prozedurale Gebäude, Dorfplaner und -generator
   AncientRealms/        GameMode, PlayerController, HUD (primäres Spielmodul)
+SourceArt/              generierte Texturen (PNG) und Modelle (glTF), Git LFS
 Tools/
-  WorldGen/             Python-Regionengenerator (Heightmap, Layer, Layout)
-  Unreal/               Editor-Python-Skripte (Material, Region aufbauen)
+  WorldGen/             Python-Regionengenerator (Heightmap, Layer, Layout, Vegetation)
+  AssetGen/             Python-Asset-Generator (Texturen, Modelle, Vorschau)
+  Unreal/               Editor-Python-Skripte (Import, Materialien, Region aufbauen)
 Docs/
 ```
 

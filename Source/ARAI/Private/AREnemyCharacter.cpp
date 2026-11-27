@@ -52,6 +52,7 @@ void AAREnemyCharacter::BeginPlay()
 		TeamId = FGenericTeamId(Type->TeamId);
 		GrayboxColor = Type->GrayboxColor;
 		CorpseLifetime = Type->CorpseLifetime;
+		WeaponAsset = Type->Weapon;
 		SetActorScale3D(FVector(Type->Scale));
 
 		if (UARCharacterMovementComponent* Move = Cast<UARCharacterMovementComponent>(GetCharacterMovement()))

@@ -265,6 +265,20 @@ den Flusspunkten in `layout.json`), Brücken als modulare Meshes an den Brücken
 - UI: UMG-Fantasy-Skin (Phase 8) liest dieselben Datenquellen wie das aktuelle Canvas-HUD.
 - Audio: MetaSounds; Regionen liefern Ambience/Musik-Hooks (`UARRegionDefinition`).
 
+## 11a. Eigene Assets (implementiert)
+
+| Generator | Inhalt |
+|---|---|
+| `Tools/AssetGen/textures.py` | 20 kachelbare PBR-Sets (Farbe/Normal/ORM, 1024²): 8 Landschafts-Layer, Pflaster, Putz, Dielen, Fachwerkholz, Dachziegel, Stroh, Rinde, Metall, Leder, Stoff, Blatt- und Nadelatlas |
+| `Tools/AssetGen/meshes.py` | 33 glTF-Modelle: 6 Felsen inkl. Findling und Felswand, Eichen, Buche, Kiefern, toter Baum, 2 Büsche, 11 Requisiten (Fass, Kiste, Zaun, Holzstapel, Sack, Amboss, Bank, Tisch, Marktstand, Karren, Wegweiser), 8 Waffen |
+| `Tools/AssetGen/preview.py` | liest alle .glb zurück (Formatprüfung) und rendert `Docs/Images/assets_preview.png` |
+| `Tools/WorldGen` → `vegetation.json` | Baumarten nach Region/Höhe, Waldränder mit Büschen, Einzelbäume in den Ebenen, Felsen nach Neigung/Fels-Layer |
+
+Unreal-Seite: `AARVegetationCell` rendert Instanzen per HISM (nicht gespeichert, zentral austauschbar),
+`FARMaterialLibrary` wählt texturierte Materialien mit Tint-Variation oder fällt auf Graybox zurück,
+Figuren tragen ihr `WeaponAsset`. Noch fehlend: Skelett-Figuren mit Animationen (Epic-Mannequin vorgesehen),
+Audio, Wasser-Shader, Gebäude-Modulkit.
+
 ## 12. Qualitätssicherung
 
 | Ebene | Inhalt |

@@ -9,6 +9,7 @@ class UARAbilitySet;
 class UBehaviorTree;
 class USkeletalMesh;
 class UAnimInstance;
+class UStaticMesh;
 
 /**
  * Complete data definition of an enemy type. New enemies are created by authoring a new
@@ -96,6 +97,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	TSubclassOf<UAnimInstance> AnimClass;
+
+	/** Weapon mesh in hand (empty for animals). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
+	TSoftObjectPtr<UStaticMesh> Weapon;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
 	FLinearColor GrayboxColor = FLinearColor(0.7f, 0.15f, 0.1f);

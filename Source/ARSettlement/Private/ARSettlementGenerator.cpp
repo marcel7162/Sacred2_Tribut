@@ -6,6 +6,7 @@
 #include "ARNPCScheduleComponent.h"
 #include "ARMessageSubsystem.h"
 #include "ARLog.h"
+#include "ARMaterialLibrary.h"
 #include "Components/BillboardComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -33,12 +34,13 @@ namespace
 		return ISM;
 	}
 
-	void SetColor(AActor* Owner, UInstancedStaticMeshComponent* ISM, const FLinearColor& Color)
+	void SetSurface(AActor* Owner, UInstancedStaticMeshComponent* ISM, const TCHAR* ProjectMaterial, const FLinearColor& Color)
 	{
-		if (UMaterialInterface* Base = ISM->GetMaterial(0))
+		static const FSoftObjectPath GrayboxPath(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+		UMaterialInterface* Graybox = Cast<UMaterialInterface>(GrayboxPath.TryLoad());
+		const TSoftObjectPtr<UMaterialInterface> Textured(FARMaterialLibrary::ProjectMaterial(ProjectMaterial));
+		if (UMaterialInstanceDynamic* MID = FARMaterialLibrary::MakeSurface(Owner, Textured, FLinearColor::White, Graybox, Color))
 		{
-			UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(Base, Owner);
-			MID->SetVectorParameterValue(TEXT("Color"), Color);
 			ISM->SetMaterial(0, MID);
 		}
 	}
@@ -178,10 +180,10 @@ void AARSettlementGenerator::Generate()
 		return;
 	}
 
-	SetColor(this, RoadISM, FLinearColor(0.32f, 0.25f, 0.17f));
-	SetColor(this, PavingISM, FLinearColor(0.45f, 0.43f, 0.4f));
-	SetColor(this, WoodISM, FLinearColor(0.35f, 0.23f, 0.13f));
-	SetColor(this, ClothISM, FLinearColor(0.55f, 0.15f, 0.1f));
+	SetSurface(this, RoadISM, TEXT("MI_Road_World"), FLinearColor(0.32f, 0.25f, 0.17f));
+	SetSurface(this, PavingISM, TEXT("MI_Cobblestone_World"), FLinearColor(0.45f, 0.43f, 0.4f));
+	SetSurface(this, WoodISM, TEXT("MI_Planks_World"), FLinearColor(0.35f, 0.23f, 0.13f));
+	SetSurface(this, ClothISM, TEXT("MI_Cloth_World"), FLinearColor(0.55f, 0.15f, 0.1f));
 
 	const FVector2D Center(GetActorLocation().X, GetActorLocation().Y);
 	LastPlan = FARSettlementPlanner::Plan(Params, Center,

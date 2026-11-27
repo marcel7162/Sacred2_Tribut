@@ -23,12 +23,16 @@ Anderer Seed = andere, aber gleich aufgebaute Region. `--size 8129` erzeugt 8 ×
 2. Das Standard-Landscape und die Standard-Beleuchtung des Templates **löschen** (Himmel liefert `AR_Sky`).
 3. *Project Settings → Maps & Modes*: Editor Startup Map und Game Default Map = `L_GreenLands`.
 
-## 2. Landscape-Material
+## 2. Assets importieren und Landscape-Material
 
-*Tools → Execute Python Script…* → `Tools/Unreal/ar_create_landscape_material.py`.
-Erzeugt `/Game/World/Materials/M_AR_Landscape` mit den Layern
-Grass, Meadow, ForestFloor, Rock, Snow, Sand, Mud, Road (Farb- und Rauheitsparameter je Layer; Texturen
-können später in denselben Slots ergänzt werden).
+1. *Tools → Execute Python Script…* → `Tools/Unreal/ar_import_assets.py`
+   (importiert `SourceArt/` nach `/Game/AR/`: 60 Texturen, 33 Modelle, Master-Materialien
+   `M_AR_Surface`, `M_AR_Foliage`, `M_AR_WorldAligned` und alle Material-Instanzen; Felsen mit Nanite,
+   Bäume/Felsen mit Kollision ohne Blattkarten, Requisiten mit Box-Kollision).
+2. *Tools → Execute Python Script…* → `Tools/Unreal/ar_create_landscape_material.py`.
+   Erzeugt `/Game/World/Materials/M_AR_Landscape` mit den Layern Grass, Meadow, ForestFloor, Rock, Snow,
+   Sand, Mud, Road – texturiert (Farbe, Normal, Rauheit, AO, Nah-/Fern-Tiling gegen Kachelmuster), oder mit
+   Flachfarben, falls Schritt 1 fehlt.
 
 ## 3. Landscape importieren
 
@@ -55,6 +59,8 @@ Das Skript (wiederholbar; vorher erzeugte Akteure werden ersetzt) platziert:
 - `Settlement_Eichenfurt` und ruft **Generate** auf → Straßen, Markt, ~16 Gebäude, Felder, Bewohner
 - PlayerStart an der Oststraße vor dem Dorf
 - Gegner-Spawner: Banditenlager, Wolfsbau, Ruine, Wölfe an der Waldstraße
+- Vegetationszellen (256 m, World-Partition-gestreamt) mit ~130 000 Bäumen, Büschen, Felsen und
+  Felswänden aus `vegetation.json`
 - NavMeshBoundsVolume über die Karte, Seeoberfläche auf Seehöhe
 
 Danach: *Build → Build Paths* (Navigation) und *Build → Build HLODs*. Play.
@@ -62,7 +68,9 @@ Danach: *Build → Build Paths* (Navigation) und *Build → Build HLODs*. Play.
 Feinschliff: Den Generator auswählen, `Params` (Seed, Gebäudezahl, Radius, Straßenanzahl) ändern und im Details-
 Panel **Generate** klicken. **Clear** entfernt alles Generierte.
 
-## 5. Vegetation (PCG)
+## 5. Vegetation verfeinern (optional, PCG)
+
+Die Grundvegetation setzt bereits Schritt 4. PCG eignet sich zusätzlich für dichte Bodendetails:
 
 1. PCG-Graph `PCG_Forest` anlegen: *Get Landscape Data* → *Surface Sampler* (Punktabstand 400 cm) →
    *Texture Sampler* mit `forest_density.png` (Import als Textur, sRGB aus, Tiling = Landscape-Bounds) oder

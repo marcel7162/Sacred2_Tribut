@@ -7,3 +7,6 @@
 *.fbx    filter=lfs diff=lfs merge=lfs -text
 # Docs previews are small and stay in git
 Docs/Images/*.png -filter -diff -merge binary
+*.glb    filter=lfs diff=lfs merge=lfs -text
+# Generated source art is small and reproducible (Tools/AssetGen): stored as plain git objects
+SourceArt/** -filter -diff -merge binary

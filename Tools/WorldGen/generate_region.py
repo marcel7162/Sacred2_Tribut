@@ -248,6 +248,115 @@ def meander_polyline(pts: np.ndarray, flatness: np.ndarray, rng: np.random.Gener
     return chaikin(dense + normal * offset[:, None], 2)
 
 
+def scatter_vegetation(s, rng, height, slope, forest_density, layers, mountain_mask, plains_mask,
+                       road_d, dist_v, water_dist, snowline, village_r, frame, cell_m: float = 256.0) -> None:
+    """Writes vegetation.json: per World-Partition-sized cell the instances of each generated mesh.
+
+    Trees use a jittered grid (natural, non-repeating spacing) thinned by the forest density;
+    species follow the region (broadleaf in the old forest and copses, pines towards the mountains),
+    bushes form the forest edge, rocks follow the Rock layer and slopes, cliffs the steepest faces.
+    """
+    print("[+] vegetation scatter")
+    n = height.shape[0]
+    m = s.meters_per_px
+    loc_x, loc_y, xy = frame
+    cells: dict[tuple[int, int], dict[str, list]] = {}
+
+    def emit(mesh, px, py, scale_range, yaw_random=True, sink=0.0, tilt=0.0):
+        if len(px) == 0:
+            return
+        hz = bilinear_sample(height, px, py) - sink
+        sc = rng.uniform(scale_range[0], scale_range[1], len(px))
+        yaw = rng.uniform(0, 360, len(px)) if yaw_random else np.zeros(len(px))
+        wx = loc_x + px * xy
+        wy = loc_y + py * xy
+        cx = ((px * m) // cell_m).astype(int)
+        cy = ((py * m) // cell_m).astype(int)
+        for i in range(len(px)):
+            key = (int(cx[i]), int(cy[i]))
+            cells.setdefault(key, {}).setdefault(mesh, []).append(
+                [round(float(wx[i]), 1), round(float(wy[i]), 1), round(float(hz[i]) * 100.0, 1), round(float(yaw[i]), 1), round(float(sc[i]), 3)])
+
+    def jittered(spacing_m):
+        step = spacing_m / m
+        g = np.arange(step * 0.5, n - 1, step)
+        gx, gy = np.meshgrid(g, g)
+        gx = gx + rng.uniform(-0.45, 0.45, gx.shape) * step
+        gy = gy + rng.uniform(-0.45, 0.45, gy.shape) * step
+        gx, gy = np.clip(gx.ravel(), 0, n - 1.01), np.clip(gy.ravel(), 0, n - 1.01)
+        return gx.astype(np.float32), gy.astype(np.float32)
+
+    def sample(field, gx, gy):
+        return bilinear_sample(field.astype(np.float32), gx, gy)
+
+    # --- trees --------------------------------------------------------------------------
+    gx, gy = jittered(7.0)
+    dens = sample(forest_density, gx, gy)
+    keep = rng.random(len(gx)) < dens * 0.85
+    gx, gy = gx[keep], gy[keep]
+    alpine = sample(mountain_mask, gx, gy) + smoothstep(240, 420, sample(height, gx, gy))
+    pick = rng.random(len(gx))
+    pine = pick < np.clip(alpine * 0.9 + 0.08, 0, 0.97)
+    dead = (~pine) & (pick > 0.985)
+    broad = ~(pine | dead)
+    which = rng.random(len(gx))
+    emit("SM_Pine_01", gx[pine & (which < 0.55)], gy[pine & (which < 0.55)], (0.75, 1.2), sink=0.3)
+    emit("SM_Pine_02", gx[pine & (which >= 0.55)], gy[pine & (which >= 0.55)], (0.8, 1.25), sink=0.3)
+    emit("SM_Oak_01", gx[broad & (which < 0.35)], gy[broad & (which < 0.35)], (0.8, 1.2), sink=0.3)
+    emit("SM_Oak_02", gx[broad & (which >= 0.35) & (which < 0.65)], gy[broad & (which >= 0.35) & (which < 0.65)], (0.8, 1.25), sink=0.3)
+    emit("SM_Beech_01", gx[broad & (which >= 0.65)], gy[broad & (which >= 0.65)], (0.75, 1.15), sink=0.3)
+    emit("SM_DeadTree_01", gx[dead], gy[dead], (0.8, 1.3), sink=0.2)
+
+    # Solitary trees in the open land make the plains read as countryside, not lawn.
+    gx, gy = jittered(45.0)
+    ok = (sample(plains_mask, gx, gy) > 0.5) & (sample(road_d, gx, gy) > 12) & (sample(dist_v, gx, gy) * m > village_r * m * 1.1) \
+        & (sample(water_dist, gx, gy) > 10) & (rng.random(len(gx)) < 0.18)
+    emit("SM_Oak_01", gx[ok], gy[ok], (1.0, 1.4), sink=0.3)
+
+    # --- bushes: forest edges and hedgerows ----------------------------------------------
+    gx, gy = jittered(5.0)
+    d = sample(forest_density, gx, gy)
+    edge = np.exp(-((d - 0.35) / 0.18) ** 2)
+    ok = (rng.random(len(gx)) < edge * 0.5) & (sample(road_d, gx, gy) > 4) & (sample(water_dist, gx, gy) > 2) \
+        & (sample(slope, gx, gy) < 35)
+    which = rng.random(ok.sum())
+    bx, by = gx[ok], gy[ok]
+    emit("SM_Bush_01", bx[which < 0.5], by[which < 0.5], (0.7, 1.3), sink=0.1)
+    emit("SM_Bush_02", bx[which >= 0.5], by[which >= 0.5], (0.6, 1.1), sink=0.1)
+
+    # --- rocks ---------------------------------------------------------------------------
+    gx, gy = jittered(9.0)
+    rocky = sample(layers["Rock"], gx, gy)
+    sl = sample(slope, gx, gy)
+    base_chance = rocky * 0.35 + (sample(forest_density, gx, gy) > 0.4) * 0.03 + 0.004
+    ok = (rng.random(len(gx)) < base_chance) & (sample(road_d, gx, gy) > 5) & (sample(water_dist, gx, gy) > 1) \
+        & (sample(dist_v, gx, gy) * m > village_r * m * 0.9)
+    rx, ry = gx[ok], gy[ok]
+    kind = rng.integers(0, 4, len(rx))
+    for k in range(4):
+        emit(f"SM_Rock_{k + 1:02d}", rx[kind == k], ry[kind == k], (0.6, 1.6), sink=0.2)
+    gx, gy = jittered(40.0)
+    ok = (sample(slope, gx, gy) > 24) & (rng.random(len(gx)) < 0.35) & (sample(water_dist, gx, gy) > 3)
+    emit("SM_Boulder_01", gx[ok], gy[ok], (0.6, 1.4), sink=1.0)
+    ok = (sample(slope, gx, gy) > 40) & (rng.random(len(gx)) < 0.5)
+    emit("SM_Cliff_01", gx[ok], gy[ok], (0.7, 1.5), sink=3.0)
+
+    total = {}
+    for layers_ in cells.values():
+        for mesh, inst in layers_.items():
+            total[mesh] = total.get(mesh, 0) + len(inst)
+    out = {
+        "cell_size_cm": cell_m * 100.0,
+        "cells": [{"index": [k[0], k[1]],
+                   "center": [loc_x + (k[0] + 0.5) * cell_m * 100.0, loc_y + (k[1] + 0.5) * cell_m * 100.0],
+                   "layers": v} for k, v in sorted(cells.items())],
+        "totals": total,
+    }
+    with open(os.path.join(s.out, "vegetation.json"), "w", encoding="utf-8") as f:
+        json.dump(out, f, separators=(",", ":"))
+    print("    " + ", ".join(f"{k}: {v}" for k, v in sorted(total.items())))
+
+
 # ----------------------------------------------------------------------------------------------
 # Generator
 # ----------------------------------------------------------------------------------------------
@@ -533,6 +642,9 @@ def generate(s: Settings) -> None:
     }
     with open(os.path.join(s.out, "layout.json"), "w", encoding="utf-8") as f:
         json.dump(layout, f, indent=2, ensure_ascii=False)
+
+    scatter_vegetation(s, rng, height, slope, forest_density, final, mountain_mask, plains_mask,
+                       road_d, dist_v, water_dist, snowline, village_r, (loc_x, loc_y, xy_scale))
 
     # --- preview -------------------------------------------------------------------------
     print("[9/9] preview")

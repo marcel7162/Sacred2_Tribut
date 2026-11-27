@@ -53,8 +53,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Building|Look", meta = (ClampMin = "20", ClampMax = "60"))
 	float RoofPitch = 42.f;
 
+	/** Graybox fallback when the textured project materials are not imported. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Building|Look")
 	TObjectPtr<UMaterialInterface> BaseMaterial;
+
+	/** 0 = clay tiles, 1 = thatch, 2 = slate. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Building|Look", meta = (ClampMin = "0", ClampMax = "2"))
+	int32 RoofStyle = 0;
+
+	/** Textured, world-aligned surface materials (created by Tools/Unreal/ar_import_assets.py). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Building|Materials") TSoftObjectPtr<UMaterialInterface> PlasterMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Building|Materials") TSoftObjectPtr<UMaterialInterface> TimberMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Building|Materials") TSoftObjectPtr<UMaterialInterface> TileRoofMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Building|Materials") TSoftObjectPtr<UMaterialInterface> ThatchRoofMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Building|Materials") TSoftObjectPtr<UMaterialInterface> StoneMaterial;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Building|Materials") TSoftObjectPtr<UMaterialInterface> WoodMaterial;
 
 	/** Color palette (applied through the base material's "Color" parameter). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Building|Look") FLinearColor PlasterColor = FLinearColor(0.78f, 0.72f, 0.6f);
@@ -94,7 +107,7 @@ private:
 	void BuildRoof(float WallTop, FRandomStream& Rng);
 	void BuildStairs(float Z0, float Height);
 	void Furnish(FRandomStream& Rng);
-	void ApplyColor(UInstancedStaticMeshComponent* ISM, const FLinearColor& Color);
+	void ApplySurface(UInstancedStaticMeshComponent* ISM, const TSoftObjectPtr<UMaterialInterface>& Textured, const FLinearColor& Color, const FLinearColor& ReferenceColor);
 
 	/** Adds a box with the given center/size (cm) and rotation in actor space. */
 	static void Box(UInstancedStaticMeshComponent* ISM, const FVector& Center, const FVector& Size, const FRotator& Rotation = FRotator::ZeroRotator);

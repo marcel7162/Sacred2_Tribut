@@ -12,6 +12,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "MotionWarpingComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Misc/PackageName.h"
 
 AARCharacterBase::AARCharacterBase(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UARCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
@@ -45,6 +46,11 @@ AARCharacterBase::AARCharacterBase(const FObjectInitializer& ObjectInitializer)
 	GrayboxHead->SetRelativeScale3D(FVector(0.38f));
 	GrayboxHead->SetCanEverAffectNavigation(false);
 
+	WeaponMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeaponMesh"));
+	WeaponMesh->SetupAttachment(GetCapsuleComponent());
+	WeaponMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	WeaponMesh->SetCanEverAffectNavigation(false);
+
 	if (Cylinder.Succeeded())
 	{
 		GrayboxBody->SetStaticMesh(Cylinder.Object);
@@ -66,6 +72,7 @@ void AARCharacterBase::BeginPlay()
 
 	UpdateGrayboxVisibility();
 	SetGrayboxColor(GrayboxColor);
+	AttachWeapon();
 
 	AbilitySystem->InitAbilityActorInfo(this, this);
 
@@ -184,6 +191,36 @@ void AARCharacterBase::UpdateGrayboxVisibility()
 	const bool bHasMesh = GetMesh() && GetMesh()->GetSkeletalMeshAsset() != nullptr;
 	GrayboxBody->SetVisibility(!bHasMesh);
 	GrayboxHead->SetVisibility(!bHasMesh);
+}
+
+void AARCharacterBase::AttachWeapon()
+{
+	UStaticMesh* Weapon = nullptr;
+	if (!WeaponAsset.IsNull())
+	{
+		const FString Package = WeaponAsset.ToSoftObjectPath().GetLongPackageName();
+		if (WeaponAsset.IsValid() || FPackageName::DoesPackageExist(Package))
+		{
+			Weapon = WeaponAsset.LoadSynchronous();
+		}
+	}
+	WeaponMesh->SetStaticMesh(Weapon);
+	WeaponMesh->SetVisibility(Weapon != nullptr);
+	if (!Weapon)
+	{
+		return;
+	}
+
+	USkeletalMeshComponent* Body = GetMesh();
+	if (Body->GetSkeletalMeshAsset() && Body->DoesSocketExist(WeaponSocket))
+	{
+		WeaponMesh->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale, WeaponSocket);
+	}
+	else
+	{
+		// Graybox: held in the right hand, blade angled forward.
+		WeaponMesh->SetRelativeLocationAndRotation(FVector(18.f, 34.f, -5.f), FRotator(-55.f, 0.f, 0.f));
+	}
 }
 
 void AARCharacterBase::SetGrayboxColor(const FLinearColor& Color)

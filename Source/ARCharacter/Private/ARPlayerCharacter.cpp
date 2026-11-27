@@ -15,11 +15,13 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputActionValue.h"
+#include "Engine/StaticMesh.h"
 
 AARPlayerCharacter::AARPlayerCharacter(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
 	TeamId = FGenericTeamId(ARTeams::Player);
+	WeaponAsset = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(TEXT("/Game/AR/Meshes/Weapons/SM_Sword_OneHand.SM_Sword_OneHand")));
 	GrayboxColor = FLinearColor(0.15f, 0.35f, 0.75f);
 
 	bUseControllerRotationPitch = false;

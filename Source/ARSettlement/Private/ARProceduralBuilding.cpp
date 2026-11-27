@@ -7,6 +7,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Math/RandomStream.h"
 #include "UObject/ConstructorHelpers.h"
+#include "ARMaterialLibrary.h"
 
 namespace
 {
@@ -35,6 +36,12 @@ AARProceduralBuilding::AARProceduralBuilding()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	UStaticMesh* CubeMesh = Cube.Succeeded() ? Cube.Object : nullptr;
 	BaseMaterial = BasicMaterial.Succeeded() ? BasicMaterial.Object : nullptr;
+	PlasterMaterial = TSoftObjectPtr<UMaterialInterface>(FARMaterialLibrary::ProjectMaterial(TEXT("MI_Plaster")));
+	TimberMaterial = TSoftObjectPtr<UMaterialInterface>(FARMaterialLibrary::ProjectMaterial(TEXT("MI_Timber_World")));
+	TileRoofMaterial = TSoftObjectPtr<UMaterialInterface>(FARMaterialLibrary::ProjectMaterial(TEXT("MI_RoofTiles")));
+	ThatchRoofMaterial = TSoftObjectPtr<UMaterialInterface>(FARMaterialLibrary::ProjectMaterial(TEXT("MI_Thatch")));
+	StoneMaterial = TSoftObjectPtr<UMaterialInterface>(FARMaterialLibrary::ProjectMaterial(TEXT("MI_Rock_World")));
+	WoodMaterial = TSoftObjectPtr<UMaterialInterface>(FARMaterialLibrary::ProjectMaterial(TEXT("MI_Planks_World")));
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	Root->SetMobility(EComponentMobility::Static);
@@ -69,6 +76,7 @@ void AARProceduralBuilding::ConfigureFromLot(const FARBuildingLot& Lot)
 	RoofColor = RoofPick < 0.45f ? FLinearColor(0.35f, 0.14f, 0.09f)   // clay tiles
 		: RoofPick < 0.8f ? FLinearColor(0.42f, 0.36f, 0.2f)             // thatch
 		: FLinearColor(0.2f, 0.21f, 0.24f);                              // slate
+	RoofStyle = RoofPick < 0.45f ? 0 : (RoofPick < 0.8f ? 1 : 2);
 	RoofPitch = RoofPick >= 0.45f && RoofPick < 0.8f ? Rng.FRandRange(45.f, 52.f) : Rng.FRandRange(34.f, 44.f);
 	if (Type == EARBuildingType::Chapel || Type == EARBuildingType::Watchtower)
 	{
@@ -90,15 +98,23 @@ void AARProceduralBuilding::Box(UInstancedStaticMeshComponent* ISM, const FVecto
 	}
 }
 
-void AARProceduralBuilding::ApplyColor(UInstancedStaticMeshComponent* ISM, const FLinearColor& Color)
+void AARProceduralBuilding::ApplySurface(UInstancedStaticMeshComponent* ISM, const TSoftObjectPtr<UMaterialInterface>& Textured,
+	const FLinearColor& Color, const FLinearColor& ReferenceColor)
 {
-	if (!ISM || !BaseMaterial)
+	if (!ISM)
 	{
 		return;
 	}
-	UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BaseMaterial, this);
-	MID->SetVectorParameterValue(TEXT("Color"), Color);
-	ISM->SetMaterial(0, MID);
+	// The textured material already has the right look; the palette color becomes a subtle tint
+	// (ratio to the reference color) so neighbouring houses still differ.
+	FLinearColor Tint(
+		FMath::Clamp(Color.R / FMath::Max(ReferenceColor.R, 0.01f), 0.55f, 1.5f),
+		FMath::Clamp(Color.G / FMath::Max(ReferenceColor.G, 0.01f), 0.55f, 1.5f),
+		FMath::Clamp(Color.B / FMath::Max(ReferenceColor.B, 0.01f), 0.55f, 1.5f), 1.f);
+	if (UMaterialInstanceDynamic* MID = FARMaterialLibrary::MakeSurface(this, Textured, Tint, BaseMaterial, Color))
+	{
+		ISM->SetMaterial(0, MID);
+	}
 }
 
 void AARProceduralBuilding::BuildWall(UInstancedStaticMeshComponent* ISM, const FVector& Start, const FVector& Dir, float Length,
@@ -400,11 +416,16 @@ void AARProceduralBuilding::Build()
 	{
 		ISM->ClearInstances();
 	}
-	ApplyColor(Plaster, PlasterColor);
-	ApplyColor(Timber, TimberColor);
-	ApplyColor(Roof, RoofColor);
-	ApplyColor(Stone, StoneColor);
-	ApplyColor(Wood, WoodColor);
+	ApplySurface(Plaster, PlasterMaterial, PlasterColor, FLinearColor(0.78f, 0.72f, 0.6f));
+	ApplySurface(Timber, TimberMaterial, TimberColor, FLinearColor(0.16f, 0.1f, 0.06f));
+	switch (RoofStyle)
+	{
+	case 1: ApplySurface(Roof, ThatchRoofMaterial, RoofColor, FLinearColor(0.42f, 0.36f, 0.2f)); break;
+	case 2: ApplySurface(Roof, TileRoofMaterial, RoofColor, FLinearColor(0.35f, 0.14f, 0.09f) * 1.6f); break;
+	default: ApplySurface(Roof, TileRoofMaterial, RoofColor, FLinearColor(0.35f, 0.14f, 0.09f)); break;
+	}
+	ApplySurface(Stone, StoneMaterial, StoneColor, FLinearColor(0.38f, 0.37f, 0.35f));
+	ApplySurface(Wood, WoodMaterial, WoodColor, FLinearColor(0.42f, 0.28f, 0.16f));
 
 	FRandomStream Rng(Seed);
 

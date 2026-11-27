@@ -83,6 +83,17 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AR|Character")
 	TObjectPtr<UStaticMeshComponent> GrayboxHead;
 
+	/** Visual weapon. Attached to the skeletal socket WeaponSocket, or held at the graybox's side. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AR|Character")
+	TObjectPtr<UStaticMeshComponent> WeaponMesh;
+
+	/** Weapon mesh shown in the hand (equipment system replaces this in Phase 5). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AR|Character")
+	TSoftObjectPtr<UStaticMesh> WeaponAsset;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "AR|Character")
+	FName WeaponSocket = TEXT("hand_r");
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AR|Character")
 	TObjectPtr<UARAbilitySet> AbilitySet;
 
@@ -98,6 +109,7 @@ protected:
 
 private:
 	void UpdateGrayboxVisibility();
+	void AttachWeapon();
 
 	FARGrantedAbilitySetHandles GrantedSet;
 	FDelegateHandle OutOfHealthHandle;
